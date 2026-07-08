@@ -10,7 +10,7 @@ import orderModel from '../models/orderModel.js';
 import Message from '../models/Message.js';
 
 const createToken = (id) => {
-    return jwt.sign({ id }, process.env.JWT_SECRET)
+    return jwt.sign({ id: id.toString(), role: 'user' }, process.env.JWT_SECRET)
 }
 
 // Route for user login
@@ -24,6 +24,14 @@ const loginUser = async (req, res) => {
         const isMatch = await bcrypt.compare(password, user.password);
         if (isMatch) {
             const token = createToken(user._id)
+            const safeUser = {
+                id: user._id,
+                _id: user._id,
+                name: user.name,
+                email: user.email,
+                role: user.role || 'user',
+                profileImage: user.profileImage
+            }
             // Log activity
             await ActivityLog.create({
                 userId: user._id,
@@ -37,7 +45,7 @@ const loginUser = async (req, res) => {
                 status: 'success',
                 timestamp: new Date()
             });
-            res.json({ success: true, token })
+            res.json({ success: true, token, user: safeUser })
         }
         else {
             res.json({ success: false, message: 'Invalid credentials' })
@@ -51,12 +59,9 @@ const loginUser = async (req, res) => {
 // Route for user register
 const registerUser = async (req, res) => {
     try {
-        const { name, email, password, role, phone } = req.body;
+        const { name, email, password, phone } = req.body;
 
-        // Prevent creating user with admin role
-        if (role === 'admin') {
-            return res.status(403).json({ success: false, message: "Cannot assign admin role to user" });
-        }
+        // Unified accounts: all signups are buyers who can also list (same profile)
 
         // checking user already exists or not
         const exists = await userModel.findOne({ email });
@@ -83,7 +88,7 @@ const registerUser = async (req, res) => {
             email,
             phone, // Save phone number if provided
             password: hashedPassword,
-            role: role || 'user'
+            role: 'user'
         })
 
         const user = await newUser.save()
@@ -112,8 +117,16 @@ const registerUser = async (req, res) => {
         });
 
         const token = createToken(user._id)
+        const safeUser = {
+            id: user._id,
+            _id: user._id,
+            name: user.name,
+            email: user.email,
+            role: user.role || 'user',
+            profileImage: user.profileImage
+        }
 
-        res.json({ success: true, token })
+        res.json({ success: true, token, user: safeUser })
 
     } catch (error) {
         console.log(error);
@@ -329,6 +342,7 @@ export const getProfile = async (req, res) => {
   try {
     const userId = req.user.id;
     let user = await userModel.findById(userId);
+    const fromUserCollection = !!user;
     if (!user) {
       user = await Admin.findById(userId);
     }
@@ -336,7 +350,9 @@ export const getProfile = async (req, res) => {
       return res.status(404).json({ success: false, message: 'User not found' });
     }
     console.log('getProfile user:', user);
-    res.json({ success: true, user });
+    const u = user.toObject ? user.toObject() : { ...user };
+    if (!u.role) u.role = fromUserCollection ? 'user' : 'admin';
+    res.json({ success: true, user: u });
   } catch (err) {
     console.error('getProfile error:', err);
     res.status(500).json({ success: false, message: 'Failed to fetch profile' });
@@ -521,7 +537,7 @@ export const setDefaultAddress = async (req, res) => {
 // Admin: Get complete user history (orders, messages)
 export const getUserHistory = async (req, res) => {
   try {
-    if (!req.user || req.user.role !== 'admin') {
+    if (!req.user || (req.user.role !== 'admin' && req.user.role !== 'sub_admin')) {
       return res.status(403).json({ success: false, message: 'Forbidden' });
     }
     const { userId } = req.params;

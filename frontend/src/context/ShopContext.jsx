@@ -25,6 +25,7 @@ export const ShopContext = createContext({
     isAuthenticated: false,
     isSeller: false,
     isAdmin: false,
+    isSuperAdmin: false,
     loading: false,
     orders: [],
     fetchOrders: () => {},
@@ -83,8 +84,10 @@ export const ShopContextProvider = ({ children }) => {
 
     // Check authentication status - check for either id or _id
     const isAuthenticated = !!token && !!user && (!!user._id || !!user.id);
-    const isSeller = isAuthenticated && user?.role === 'seller';
-    const isAdmin = isAuthenticated && user?.role === 'admin';
+    /** Unified: any logged-in buyer (`user`) or legacy seller may list and use seller tools. */
+    const isSeller = isAuthenticated && user && (user.role === 'seller' || user.role === 'user');
+    const isAdmin = isAuthenticated && (user?.role === 'admin' || user?.role === 'sub_admin');
+    const isSuperAdmin = isAuthenticated && user?.role === 'admin';
 
     // Initialize cart from localStorage
     useEffect(() => {
@@ -112,11 +115,13 @@ export const ShopContextProvider = ({ children }) => {
                     const userData = JSON.parse(storedUser);
                     
                     // Validate user data
-                    if (!userData || !userData._id) {
+                    if (!userData || (!userData._id && !userData.id)) {
                         console.error('Invalid user data in localStorage:', userData);
                         handleLogout();
                         return;
                     }
+                    if (!userData._id && userData.id) userData._id = userData.id;
+                    if (!userData.id && userData._id) userData.id = userData._id;
                     
                     console.log('Auto-login with Remember Me:', userData);
                     setUser(userData);
@@ -159,6 +164,11 @@ export const ShopContextProvider = ({ children }) => {
                 token = formData.token;
                 setToken(token);
                 localStorage.setItem('token', token);
+                const normalizedUser = { ...formData.userData };
+                if (!normalizedUser._id && normalizedUser.id) normalizedUser._id = normalizedUser.id;
+                if (!normalizedUser.id && normalizedUser._id) normalizedUser.id = normalizedUser._id;
+                setUser(normalizedUser);
+                localStorage.setItem('user', JSON.stringify(normalizedUser));
                 
                 // Handle Remember Me for user login
                 if (formData.rememberMe) {
@@ -166,10 +176,35 @@ export const ShopContextProvider = ({ children }) => {
                 }
                 
                 // Save as adminToken if admin
-                if (formData.userData.role === 'admin') {
+                const adminRoles = ['admin', 'sub_admin'];
+                if (adminRoles.includes(formData.userData.role)) {
                     localStorage.setItem('adminToken', token);
                     console.log('Admin token saved to localStorage:', token);
                 }
+                if (adminRoles.includes(formData.userData.role)) {
+                    setLoading(false);
+                    return { success: true };
+                }
+                try {
+                    const profileRes = await axios.get(`${backendUrl}/api/user/profile`, {
+                        headers: { token }
+                    });
+                    if (profileRes.data?.success && profileRes.data.user) {
+                        const u = profileRes.data.user;
+                        const merged = {
+                            ...u,
+                            id: u._id || u.id,
+                            _id: u._id || u.id,
+                            role: u.role || 'user'
+                        };
+                        setUser(merged);
+                        localStorage.setItem('user', JSON.stringify(merged));
+                    }
+                } catch (err) {
+                    console.warn('Profile fetch after token login:', err);
+                }
+                setLoading(false);
+                return { success: true };
             } else if (formData.role === 'user') {
                 response = await axios.post(`${backendUrl}/api/user/login`, {
                     email: formData.email,
@@ -249,7 +284,7 @@ export const ShopContextProvider = ({ children }) => {
         localStorage.removeItem('cartItems');
         localStorage.removeItem('rememberMe');
         toast.success('Logout successful!');
-        if (user && user.role === 'admin') {
+        if (user && (user.role === 'admin' || user.role === 'sub_admin')) {
             navigate('/admin/login');
         } else {
             navigate('/login');
@@ -526,6 +561,7 @@ export const ShopContextProvider = ({ children }) => {
         isAuthenticated,
         isSeller,
         isAdmin,
+        isSuperAdmin,
         token,
         setToken,
 

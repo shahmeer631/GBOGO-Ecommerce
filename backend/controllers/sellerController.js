@@ -11,6 +11,11 @@ import { Parser } from 'json2csv'; // If not installed, fallback to manual CSV s
 import Payout from '../models/payoutModel.js';
 import Message from '../models/Message.js';
 
+/** Matches middleware: main admin or sub-admin (JWT `role`). */
+const isStaffAdminUser = (u) => u && (u.role === 'admin' || u.role === 'sub_admin');
+/** Main administrator only (JWT `role: admin`). */
+const isMainAdminUser = (u) => u && u.role === 'admin';
+
 export const register = async (req, res) => {
   try {
     const {
@@ -147,7 +152,7 @@ export const register = async (req, res) => {
 // Admin: List all sellers
 export const adminListSellers = async (req, res) => {
   try {
-    if (!req.user || req.user.role !== 'admin') {
+    if (!isStaffAdminUser(req.user)) {
       return res.status(403).json({ success: false, message: 'Forbidden' });
     }
     const sellers = await Seller.find({}, { password: 0 });
@@ -160,7 +165,7 @@ export const adminListSellers = async (req, res) => {
 // Admin: Add a seller (no file upload, minimal fields)
 export const adminAddSeller = async (req, res) => {
   try {
-    if (!req.user || req.user.role !== 'admin') {
+    if (!isMainAdminUser(req.user)) {
       return res.status(403).json({ success: false, message: 'Forbidden' });
     }
     const { fullName, age, email, phone, username, password, country, state, streetAddress, zipCode, businessRegNumber, bankDetails, pickupAddress, pickupLat, pickupLng } = req.body;
@@ -183,7 +188,7 @@ export const adminAddSeller = async (req, res) => {
 // Admin: Edit a seller
 export const adminEditSeller = async (req, res) => {
   try {
-    if (!req.user || req.user.role !== 'admin') {
+    if (!isStaffAdminUser(req.user)) {
       return res.status(403).json({ success: false, message: 'Forbidden' });
     }
     const { id } = req.params;
@@ -210,7 +215,7 @@ export const adminEditSeller = async (req, res) => {
 // Admin: Delete a seller
 export const adminDeleteSeller = async (req, res) => {
   try {
-    if (!req.user || req.user.role !== 'admin') {
+    if (!isMainAdminUser(req.user)) {
       return res.status(403).json({ success: false, message: 'Forbidden' });
     }
     const { id } = req.params;
@@ -227,7 +232,7 @@ export const adminDeleteSeller = async (req, res) => {
 // Admin: Get complete seller history (orders, payouts, products)
 export const getSellerHistory = async (req, res) => {
   try {
-    if (!req.user || req.user.role !== 'admin') {
+    if (!isStaffAdminUser(req.user)) {
       return res.status(403).json({ success: false, message: 'Forbidden' });
     }
     const { sellerId } = req.params;

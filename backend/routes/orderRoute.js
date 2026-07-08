@@ -1,5 +1,5 @@
 import express from 'express'
-import {placeOrder, placeOrderStripe, placeOrderRazorpay, allOrders, userOrders, updateStatus, verifyStripe, verifyRazorpay, calculateDeliveryFee, getSellerOrders, updatePaymentStatusBySeller, getMyOrders, confirmReceipt} from '../controllers/orderController.js'
+import {placeOrder, placeOrderStripe, placeOrderRazorpay, allOrders, userOrders, updateStatus, verifyStripe, verifyRazorpay, calculateDeliveryFee, geocodeDeliveryAddress, getSellerOrders, updatePaymentStatusBySeller, getMyOrders, confirmReceipt} from '../controllers/orderController.js'
 import adminAuth  from '../middleware/adminAuth.js'
 import { isAuthenticated } from '../middleware/auth.js'
 
@@ -23,6 +23,7 @@ orderRouter.post('/verifyRazorpay', isAuthenticated, verifyRazorpay)
 
 // Delivery Fee Calculation
 orderRouter.post('/calculate-delivery-fee', calculateDeliveryFee)
+orderRouter.post('/geocode-address', isAuthenticated, geocodeDeliveryAddress)
 
 // Seller Feature: update order status
 orderRouter.post('/seller-status', isAuthenticated, updateStatus)

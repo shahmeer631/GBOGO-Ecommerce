@@ -39,7 +39,7 @@ const AdminDashboard = () => {
 
     // Check if user is admin
     useEffect(() => {
-        if (!token || !user || user.role !== 'admin') {
+        if (!token || !user || (user.role !== 'admin' && user.role !== 'sub_admin')) {
             toast.error('Access denied. Admin only area.');
             navigate('/login');
         }

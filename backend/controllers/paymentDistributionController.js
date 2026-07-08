@@ -5,6 +5,7 @@ import Seller from '../models/Seller.js';
 import Product from '../models/Product.js';
 import ActivityLog from '../models/ActivityLog.js';
 import mongoose from 'mongoose';
+import { getAdminActorMetaFromDoc } from '../utils/activityAudit.js';
 
 // Calculate payment distribution for an order
 export const calculatePaymentDistribution = async (orderId) => {
@@ -217,19 +218,20 @@ export const approvePayout = async (req, res) => {
             }
         );
 
-        // Log activity
+        const { meta: actorMeta } = getAdminActorMetaFromDoc(req);
         await ActivityLog.create({
             userId: new mongoose.Types.ObjectId(adminId),
             user: new mongoose.Types.ObjectId(adminId),
             userModel: 'admin',
             action: 'Approved payout',
             actionType: 'payout_approval',
-            description: `Payout of ₦${payout.payoutAmount} approved for seller ${payout.sellerName}`,
+            description: `Payout of ₦${payout.payoutAmount} approved for seller ${payout.sellerName} by ${actorMeta.actorName || actorMeta.actorEmail || 'Administrator'}`,
             relatedId: payout._id,
             relatedModel: 'payout',
             status: 'approved',
             amount: payout.payoutAmount,
-            timestamp: new Date()
+            timestamp: new Date(),
+            meta: { ...actorMeta, payoutId: payout._id.toString(), sellerName: payout.sellerName }
         });
 
         res.json({
@@ -289,19 +291,20 @@ export const markPayoutAsPaid = async (req, res) => {
             }
         );
 
-        // Log activity
+        const { meta: paidMeta } = getAdminActorMetaFromDoc(req);
         await ActivityLog.create({
             userId: new mongoose.Types.ObjectId(adminId),
             user: new mongoose.Types.ObjectId(adminId),
             userModel: 'admin',
             action: 'Marked payout as paid',
             actionType: 'payout_paid',
-            description: `Payout of ₦${payout.payoutAmount} marked as paid for seller ${payout.sellerName}`,
+            description: `Payout of ₦${payout.payoutAmount} marked as paid for seller ${payout.sellerName} by ${paidMeta.actorName || paidMeta.actorEmail || 'Administrator'}`,
             relatedId: payout._id,
             relatedModel: 'payout',
             status: 'paid',
             amount: payout.payoutAmount,
-            timestamp: new Date()
+            timestamp: new Date(),
+            meta: { ...paidMeta, payoutId: payout._id.toString(), sellerName: payout.sellerName }
         });
 
         res.json({
@@ -416,19 +419,20 @@ export const markPayoutAsFailed = async (req, res) => {
         if (notes) payout.notes = notes;
         await payout.save();
 
-        // Log activity
+        const { meta: failMeta } = getAdminActorMetaFromDoc(req);
         await ActivityLog.create({
             userId: new mongoose.Types.ObjectId(adminId),
             user: new mongoose.Types.ObjectId(adminId),
             userModel: 'admin',
             action: 'Marked payout as failed',
             actionType: 'payout_failed',
-            description: `Payout of ₦${payout.payoutAmount} marked as failed for seller ${payout.sellerName}`,
+            description: `Payout of ₦${payout.payoutAmount} marked as failed for seller ${payout.sellerName} by ${failMeta.actorName || failMeta.actorEmail || 'Administrator'}`,
             relatedId: payout._id,
             relatedModel: 'payout',
             status: 'failed',
             amount: payout.payoutAmount,
-            timestamp: new Date()
+            timestamp: new Date(),
+            meta: { ...failMeta, payoutId: payout._id.toString(), sellerName: payout.sellerName }
         });
 
         res.json({ success: true, message: 'Payout marked as failed', payout });
@@ -455,19 +459,20 @@ export const markPayoutAsCancelled = async (req, res) => {
         if (notes) payout.notes = notes;
         await payout.save();
 
-        // Log activity
+        const { meta: cancelMeta } = getAdminActorMetaFromDoc(req);
         await ActivityLog.create({
             userId: new mongoose.Types.ObjectId(adminId),
             user: new mongoose.Types.ObjectId(adminId),
             userModel: 'admin',
             action: 'Marked payout as cancelled',
             actionType: 'payout_cancelled',
-            description: `Payout of ₦${payout.payoutAmount} marked as cancelled for seller ${payout.sellerName}`,
+            description: `Payout of ₦${payout.payoutAmount} marked as cancelled for seller ${payout.sellerName} by ${cancelMeta.actorName || cancelMeta.actorEmail || 'Administrator'}`,
             relatedId: payout._id,
             relatedModel: 'payout',
             status: 'cancelled',
             amount: payout.payoutAmount,
-            timestamp: new Date()
+            timestamp: new Date(),
+            meta: { ...cancelMeta, payoutId: payout._id.toString(), sellerName: payout.sellerName }
         });
 
         res.json({ success: true, message: 'Payout marked as cancelled', payout });

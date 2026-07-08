@@ -1,11 +1,9 @@
 import React, { useContext, useState } from 'react'
 import Title from '../components/Title'
 import CartTotal from '../components/CartTotal'
-import { assets } from '../assets/assets'
 import { ShopContext } from '../context/ShopContext'
 import axios from 'axios'
 import { toast } from 'react-toastify'
-import { useShopContext } from '../context/ShopContext'
 
 const PlaceOrder = () => {
 
@@ -33,6 +31,76 @@ const PlaceOrder = () => {
     });
 
     const [deliveryError, setDeliveryError] = useState('');
+    const [geoLocating, setGeoLocating] = useState(false);
+    const [geoCoding, setGeoCoding] = useState(false);
+
+    const buildAddressQuery = () => {
+        const parts = [
+            deliveryInfo.deliveryAddress,
+            formData.street,
+            formData.city,
+            formData.state,
+            formData.zipcode,
+            formData.country
+        ].map((p) => (p || '').trim()).filter(Boolean);
+        return parts.join(', ');
+    };
+
+    const useBrowserLocation = () => {
+        if (!navigator.geolocation) {
+            toast.error('Your browser does not support location. Use "Look up from address" or enter coordinates under Advanced.');
+            return;
+        }
+        setGeoLocating(true);
+        setDeliveryError('');
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                setDeliveryInfo((prev) => ({
+                    ...prev,
+                    deliveryLat: String(pos.coords.latitude),
+                    deliveryLng: String(pos.coords.longitude)
+                }));
+                setGeoLocating(false);
+                toast.success('Location captured. Tap "Calculate Delivery Fee" when ready.');
+            },
+            (err) => {
+                setGeoLocating(false);
+                toast.error(err.message || 'Could not access your location. Allow permission or use address lookup.');
+            },
+            { enableHighAccuracy: true, timeout: 20000, maximumAge: 60000 }
+        );
+    };
+
+    const geocodeFromAddressFields = async () => {
+        const query = buildAddressQuery();
+        if (!query || query.length < 8) {
+            toast.error('Fill in delivery address and at least city / state / country so we can find your location.');
+            return;
+        }
+        setGeoCoding(true);
+        setDeliveryError('');
+        try {
+            const { data } = await axios.post(
+                `${backendUrl}/api/order/geocode-address`,
+                { query },
+                { headers: { token, 'Content-Type': 'application/json' } }
+            );
+            if (data.success && data.lat != null && data.lng != null) {
+                setDeliveryInfo((prev) => ({
+                    ...prev,
+                    deliveryLat: String(data.lat),
+                    deliveryLng: String(data.lng)
+                }));
+                toast.success(data.label ? `Found: ${data.label}` : 'Address located. Calculate delivery fee next.');
+            } else {
+                toast.error(data.message || 'Could not find that address');
+            }
+        } catch (err) {
+            toast.error(err.response?.data?.message || err.message || 'Address lookup failed');
+        } finally {
+            setGeoCoding(false);
+        }
+    };
 
     const onChangeHandler = (event) => {
         const name = event.target.name
@@ -74,10 +142,17 @@ const PlaceOrder = () => {
                 setDeliveryInfo(prev => ({ ...prev, calculating: false }));
                 return;
             }
+            const lat = Number(deliveryInfo.deliveryLat);
+            const lng = Number(deliveryInfo.deliveryLng);
+            if (Number.isNaN(lat) || Number.isNaN(lng)) {
+                setDeliveryError('Set your delivery location first (current location, address lookup, or manual coordinates).');
+                setDeliveryInfo((prev) => ({ ...prev, calculating: false }));
+                return;
+            }
             const res = await axios.post(backendUrl + '/api/order/calculate-delivery-fee', {
                 sellerId,
-                deliveryLat: Number(deliveryInfo.deliveryLat),
-                deliveryLng: Number(deliveryInfo.deliveryLng)
+                deliveryLat: lat,
+                deliveryLng: lng
             });
             setDeliveryInfo(prev => ({
                 ...prev,
@@ -122,14 +197,16 @@ const PlaceOrder = () => {
     const onSubmitHandler = async (event) => {
         event.preventDefault();
         // Prevent order if any delivery info is missing
+        const latOk = deliveryInfo.deliveryLat !== '' && !Number.isNaN(Number(deliveryInfo.deliveryLat));
+        const lngOk = deliveryInfo.deliveryLng !== '' && !Number.isNaN(Number(deliveryInfo.deliveryLng));
         if (
             !deliveryInfo.deliveryAddress ||
-            !deliveryInfo.deliveryLat ||
-            !deliveryInfo.deliveryLng ||
-            !deliveryInfo.deliveryDistanceKm ||
-            !deliveryInfo.deliveryFee
+            !latOk ||
+            !lngOk ||
+            deliveryInfo.deliveryDistanceKm === '' ||
+            deliveryInfo.deliveryFee === ''
         ) {
-            toast.error('Please fill in all delivery details and calculate the delivery fee before placing the order.');
+            toast.error('Complete your delivery address, set a location (or coordinates), and calculate the delivery fee before placing the order.');
             return;
         }
         try {
@@ -393,41 +470,74 @@ const PlaceOrder = () => {
 
                     <div className="space-y-4">
                         <h3 className="text-xl font-semibold">Delivery Address</h3>
+                        <p className="text-sm text-gray-600 -mt-2">
+                            We need a map position to measure distance from the seller. You do not need to know latitude or longitude—use your device location or we can look up coordinates from your address.
+                        </p>
                         <input
                             type="text"
                             name="deliveryAddress"
-                            placeholder="Delivery Address"
+                            placeholder="Street, building, area (delivery address)"
                             value={deliveryInfo.deliveryAddress}
                             onChange={handleDeliveryChange}
-                            className="input-field"
+                            className="input-field border px-3 py-2 w-full"
                             required
                         />
-                        <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
-                            <input
-                                type="number"
-                                name="deliveryLat"
-                                placeholder="Latitude"
-                                value={deliveryInfo.deliveryLat}
-                                onChange={handleDeliveryChange}
-                                className="input-field"
-                                required
-                                step="any"
-                            />
-                            <input
-                                type="number"
-                                name="deliveryLng"
-                                placeholder="Longitude"
-                                value={deliveryInfo.deliveryLng}
-                                onChange={handleDeliveryChange}
-                                className="input-field"
-                                required
-                                step="any"
-                            />
-                            <button type="button" onClick={calculateDeliveryFee} className="bg-black text-white px-4 py-2 rounded mt-2">
-                                {deliveryInfo.calculating ? 'Calculating...' : 'Calculate Delivery Fee'}
+                        <div className="flex flex-col sm:flex-row gap-3 flex-wrap">
+                            <button
+                                type="button"
+                                onClick={useBrowserLocation}
+                                disabled={geoLocating}
+                                className="border border-black bg-white text-black px-4 py-2 rounded text-sm hover:bg-gray-50 disabled:opacity-50"
+                            >
+                                {geoLocating ? 'Getting location…' : 'Use my current location'}
+                            </button>
+                            <button
+                                type="button"
+                                onClick={geocodeFromAddressFields}
+                                disabled={geoCoding}
+                                className="border border-black bg-white text-black px-4 py-2 rounded text-sm hover:bg-gray-50 disabled:opacity-50"
+                            >
+                                {geoCoding ? 'Looking up…' : 'Look up from address'}
                             </button>
                         </div>
-                        {deliveryError && <p className="text-red-500">{deliveryError}</p>}
+                        {deliveryInfo.deliveryLat && deliveryInfo.deliveryLng && (
+                            <p className="text-sm text-green-800 bg-green-50 border border-green-200 rounded px-3 py-2">
+                                Location set ({Number(deliveryInfo.deliveryLat).toFixed(5)}, {Number(deliveryInfo.deliveryLng).toFixed(5)}). Calculate the fee below.
+                            </p>
+                        )}
+                        <button
+                            type="button"
+                            onClick={calculateDeliveryFee}
+                            disabled={deliveryInfo.calculating}
+                            className="bg-black text-white px-4 py-2 rounded w-full sm:w-auto"
+                        >
+                            {deliveryInfo.calculating ? 'Calculating...' : 'Calculate Delivery Fee'}
+                        </button>
+                        <details className="text-sm border rounded-md p-3 bg-gray-50">
+                            <summary className="cursor-pointer font-medium text-gray-700">Advanced: enter latitude & longitude manually</summary>
+                            <p className="text-gray-600 mt-2 mb-3">Only if you already have exact coordinates (e.g. from another map app).</p>
+                            <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
+                                <input
+                                    type="number"
+                                    name="deliveryLat"
+                                    placeholder="Latitude"
+                                    value={deliveryInfo.deliveryLat}
+                                    onChange={handleDeliveryChange}
+                                    className="border px-3 py-2 w-full"
+                                    step="any"
+                                />
+                                <input
+                                    type="number"
+                                    name="deliveryLng"
+                                    placeholder="Longitude"
+                                    value={deliveryInfo.deliveryLng}
+                                    onChange={handleDeliveryChange}
+                                    className="border px-3 py-2 w-full"
+                                    step="any"
+                                />
+                            </div>
+                        </details>
+                        {deliveryError && <p className="text-red-500 text-sm">{deliveryError}</p>}
                         {deliveryInfo.deliveryFee && (
                             <div className="mt-2 text-green-700">
                                 <p>Distance: {deliveryInfo.deliveryDistanceKm} km</p>

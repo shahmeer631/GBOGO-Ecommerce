@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import axios from '../../config/axios';
 import { toast } from 'react-toastify';
+import { useShopContext } from '../../context/ShopContext';
 
 const modalBackdropStyle = {
   position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: '#0008', zIndex: 9999,
@@ -11,6 +12,7 @@ const modalStyle = {
 };
 
 const AdminTeam = () => {
+  const { isSuperAdmin } = useShopContext();
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingUser, setEditingUser] = useState(null);
@@ -108,6 +110,9 @@ const AdminTeam = () => {
     <div className="admin-team-root" style={{ padding: 32, minHeight: '80vh' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
         <div style={{ fontWeight: 700, fontSize: 28, marginBottom: 16 }}>Team <span style={{ fontWeight: 400, fontSize: 18, color: '#888' }}>(Users)</span></div>
+        {!isSuperAdmin && (
+          <p style={{ color: '#666', marginBottom: 12 }}>View-only. Only the main administrator can add, edit, or remove buyers.</p>
+        )}
         <div className="admin-team-table-container" style={{ borderRadius: 16, boxShadow: '0 2px 16px #0001', padding: 0, overflow: 'hidden' }}>
           {loading ? <div style={{ padding: 32 }}>Loading...</div> : (
             <table className="admin-team-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 16 }}>
@@ -137,6 +142,8 @@ const AdminTeam = () => {
                     </td>
                     <td style={{ padding: '14px 12px' }}>{new Date(user.createdAt).toLocaleString()}</td>
                     <td style={{ padding: '14px 12px', textAlign: 'center' }}>
+                      {isSuperAdmin && (
+                        <>
                       <button
                         className="admin-user-edit-btn"
                         style={{
@@ -176,6 +183,8 @@ const AdminTeam = () => {
                       >
                         Delete
                       </button>
+                        </>
+                      )}
                       <button
                         className="admin-user-history-btn"
                         style={{

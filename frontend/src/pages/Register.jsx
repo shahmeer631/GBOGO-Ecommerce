@@ -69,15 +69,15 @@ const Register = () => {
                 </button>
                 <div>
                     <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-                        Register as a Buyer
+                        Create your account
                     </h2>
                     <p className="mt-2 text-center text-sm text-gray-600">
-                        Or{' '}
+                        Shop and list products with one profile. Or{' '}
                         <button
                             onClick={() => navigate('/login')}
                             className="font-medium text-black hover:text-gray-800"
                         >
-                            login to your account
+                            sign in
                         </button>
                     </p>
                 </div>

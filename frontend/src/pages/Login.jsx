@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react';
 import { useNavigate, useLocation } from 'react-router-dom';
 import { useShopContext } from '../context/ShopContext';
 import { toast } from 'react-toastify';
@@ -9,13 +9,21 @@ const Login = () => {
     const navigate = useNavigate();
     const location = useLocation();
     const { login } = useShopContext();
+    const isLegacySeller = location.search.includes('type=seller');
     const [formData, setFormData] = useState({
         email: '',
         password: '',
-        role: location.search.includes('type=seller') ? 'seller' : 'user'
+        role: isLegacySeller ? 'seller' : 'user'
     });
     const [showPassword, setShowPassword] = useState(false);
     const [rememberMe, setRememberMe] = useState(false);
+
+    useEffect(() => {
+        setFormData(prev => ({
+            ...prev,
+            role: location.search.includes('type=seller') ? 'seller' : 'user'
+        }));
+    }, [location.search]);
 
     const handleChange = (e) => {
         setFormData({
@@ -25,7 +33,7 @@ const Login = () => {
     };
 
     const handleRegister = () => {
-        if (formData.role === 'seller') {
+        if (isLegacySeller) {
             navigate('/seller/register');
         } else {
             navigate('/register');
@@ -44,12 +52,9 @@ const Login = () => {
                 if (response.data.success) {
                     console.log('Login response:', response.data);
                     
-                    // Decode JWT token to get user ID
                     const token = response.data.token;
                     const tokenParts = token.split('.');
                     const payload = JSON.parse(atob(tokenParts[1]));
-                    console.log('Decoded token payload:', payload);
-                    
                     const userId = payload.id || payload._id || payload.userId;
 
                     if (!userId) {
@@ -58,17 +63,24 @@ const Login = () => {
                         return;
                     }
 
-                    const userData = {
-                        _id: userId,
-                        id: userId,
-                        email: formData.email,
-                        role: 'user'
-                    };
-                    console.log('Sending user data to context:', userData);
+                    const apiUser = response.data.user;
+                    const userData = apiUser
+                        ? {
+                            ...apiUser,
+                            _id: apiUser.id || apiUser._id || userId,
+                            id: apiUser.id || apiUser._id || userId,
+                            role: apiUser.role || payload.role || 'user'
+                          }
+                        : {
+                            _id: userId,
+                            id: userId,
+                            email: formData.email,
+                            role: payload.role || 'user'
+                          };
                     await login({
                         ...formData,
-                        token: response.data.token,
-                        userData: userData,
+                        token,
+                        userData,
                         rememberMe: rememberMe
                     });
                     toast.success('Login successful!');
@@ -97,18 +109,27 @@ const Login = () => {
             <div className="max-w-md w-full space-y-8">
                 <div>
                     <h2 className="mt-6 text-center text-3xl font-extrabold text-gray-900">
-                        {formData.role === 'seller' ? 'Seller Login' : 'User Login'}
+                        {isLegacySeller ? 'Seller Login (legacy)' : 'Sign in'}
                     </h2>
                     <p className="mt-2 text-center text-sm text-gray-600">
-                        Or{' '}
-                        <button
-                            onClick={handleRegister}
-                            className="font-medium text-black hover:text-gray-800"
-                        >
-                            {formData.role === 'seller'
-                                ? 'register as a seller'
-                                : 'register as a user'}
-                        </button>
+                        {isLegacySeller ? (
+                            <>
+                                Or{' '}
+                                <button type="button" onClick={() => navigate('/login')} className="font-medium text-black hover:text-gray-800">
+                                    use unified member login
+                                </button>
+                            </>
+                        ) : (
+                            <>
+                                Shop and sell with one account. Or{' '}
+                                <button
+                                    onClick={handleRegister}
+                                    className="font-medium text-black hover:text-gray-800"
+                                >
+                                    create an account
+                                </button>
+                            </>
+                        )}
                     </p>
                 </div>
                 <form className="mt-8 space-y-6" onSubmit={handleSubmit}>
@@ -159,23 +180,15 @@ const Login = () => {
                     </div>
 
                     <div className="flex items-center justify-between">
-                        <div>
-                            <label htmlFor="role" className="block text-sm font-medium text-gray-700 mb-1">
-                                Role
-                            </label>
-                            <select
-                                id="role"
-                                name="role"
-                                value={formData.role}
-                                onChange={handleChange}
-                                className="mt-1 block w-full pl-3 pr-10 py-2 text-base border-gray-300 focus:outline-none focus:ring-black focus:border-black sm:text-sm rounded-md"
-                            >
-                                <option value="user">User</option>
-                                <option value="seller">Seller</option>
-                            </select>
-                        </div>
+                        {!isLegacySeller && (
+                        <p className="text-sm text-gray-600">
+                            <button type="button" className="text-black underline" onClick={() => navigate('/login?type=seller')}>
+                                Legacy seller login
+                            </button>
+                        </p>
+                        )}
 
-                        <div className="text-sm">
+                        <div className="text-sm ml-auto">
                             <button
                                 type="button"
                                 onClick={() => navigate('/forgot-password')}

@@ -11,7 +11,7 @@ const FILTERS = [
 ];
 
 const AdminDashboardHome = () => {
-  const { user, token } = useShopContext();
+  const { user, token, isSuperAdmin } = useShopContext();
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [stats, setStats] = useState({ total: 0, pending: 0, approved: 0, rejected: 0 });
@@ -31,6 +31,7 @@ const AdminDashboardHome = () => {
   const [adjustType, setAdjustType] = useState('other');
   const [searchTerm, setSearchTerm] = useState('');
   const [filter, setFilter] = useState('all');
+  const [logCategory, setLogCategory] = useState('all');
 
   // Fetch all products for dashboard
   useEffect(() => {
@@ -57,13 +58,20 @@ const AdminDashboardHome = () => {
     if (activeTab === 'dashboard') fetchProducts();
   }, [token, activeTab]);
 
-  // Fetch activity logs
+  // Fetch activity logs (audit trail: approvals, payments, other events)
   useEffect(() => {
     const fetchActivityLogs = async () => {
       try {
         setLogsLoading(true);
-        const res = await axios.get('/api/activity-logs', { headers: { token } });
-        setActivityLogs(res.data.logs);
+        const params = {};
+        if (logCategory && logCategory !== 'all') {
+          params.category = logCategory;
+        }
+        const res = await axios.get('/api/activity-logs', {
+          headers: { token },
+          params
+        });
+        setActivityLogs(res.data.logs || []);
       } catch (err) {
         toast.error('Failed to fetch activity logs');
       } finally {
@@ -71,7 +79,7 @@ const AdminDashboardHome = () => {
       }
     };
     if (activeTab === 'activity') fetchActivityLogs();
-  }, [activeTab, token]);
+  }, [activeTab, token, logCategory]);
 
   // Fetch delivery settings
   useEffect(() => {
@@ -91,8 +99,8 @@ const AdminDashboardHome = () => {
         setSettingsLoading(false);
       }
     };
-    if (activeTab === 'delivery') fetchSettings();
-  }, [activeTab]);
+    if (activeTab === 'delivery' && isSuperAdmin) fetchSettings();
+  }, [activeTab, isSuperAdmin]);
 
   // Fetch company net worth
   useEffect(() => {
@@ -109,8 +117,8 @@ const AdminDashboardHome = () => {
         setNetWorthLoading(false);
       }
     };
-    if (activeTab === 'networth') fetchNetWorth();
-  }, [activeTab, token]);
+    if (activeTab === 'networth' && isSuperAdmin) fetchNetWorth();
+  }, [activeTab, token, isSuperAdmin]);
 
   // Delivery settings handlers
   const handleSettingsChange = (e) => {
@@ -171,11 +179,15 @@ const AdminDashboardHome = () => {
   return (
     <main>
       {/* Tab Switcher */}
-      <div style={{ display: 'flex', gap: 0, marginBottom: 24 }}>
+      <div style={{ display: 'flex', gap: 0, marginBottom: 24, flexWrap: 'wrap' }}>
         <button onClick={() => setActiveTab('dashboard')} className={`dashboard-tab-btn${activeTab === 'dashboard' ? ' active' : ''}`}>Dashboard</button>
-        <button onClick={() => setActiveTab('activity')} className={`dashboard-tab-btn${activeTab === 'activity' ? ' active' : ''}`}>Activity & Transaction History</button>
-        <button onClick={() => setActiveTab('networth')} className={`dashboard-tab-btn${activeTab === 'networth' ? ' active' : ''}`}>Company Net Worth</button>
-        <button onClick={() => setActiveTab('delivery')} className={`dashboard-tab-btn${activeTab === 'delivery' ? ' active' : ''}`}>Delivery Settings</button>
+        <button onClick={() => setActiveTab('activity')} className={`dashboard-tab-btn${activeTab === 'activity' ? ' active' : ''}`}>Action logs</button>
+        {isSuperAdmin && (
+          <>
+            <button onClick={() => setActiveTab('networth')} className={`dashboard-tab-btn${activeTab === 'networth' ? ' active' : ''}`}>Company Net Worth</button>
+            <button onClick={() => setActiveTab('delivery')} className={`dashboard-tab-btn${activeTab === 'delivery' ? ' active' : ''}`}>Delivery Settings</button>
+          </>
+        )}
       </div>
       {/* Dashboard Tab */}
       {activeTab === 'dashboard' && (
@@ -266,39 +278,61 @@ const AdminDashboardHome = () => {
         <div className="table-data">
           <div className="order" style={{ width: '100%' }}>
             <div className="head">
-              <h3>Activity & Transaction History</h3>
+              <h3>Action logs & audit trail</h3>
+              <p style={{ color: '#666', fontSize: 14, marginTop: 8, fontWeight: 400 }}>
+                See who approved or rejected listings (main admin vs sub-admin), payout actions, orders, and other platform events.
+              </p>
+            </div>
+            <div style={{ marginBottom: 16, display: 'flex', alignItems: 'center', gap: 12, flexWrap: 'wrap' }}>
+              <label style={{ fontWeight: 600 }}>Filter:</label>
+              <select
+                value={logCategory}
+                onChange={(e) => setLogCategory(e.target.value)}
+                style={{ padding: '8px 12px', borderRadius: 8, border: '1px solid #ddd', minWidth: 200 }}
+              >
+                <option value="all">All events</option>
+                <option value="product">Product approvals / rejections</option>
+                <option value="payment">Payout & payment processing</option>
+                <option value="other">Other (orders, logins, …)</option>
+              </select>
             </div>
             {logsLoading ? (
               <div>Loading...</div>
             ) : (
-              <table>
+              <div style={{ overflowX: 'auto' }}>
+              <table style={{ minWidth: '100%' }}>
                 <thead>
                   <tr>
-                    <th>Type</th>
-                    <th>Description</th>
-                    <th>User</th>
+                    <th>When</th>
+                    <th>Event</th>
+                    <th>Actor</th>
+                    <th>Role</th>
+                    <th>Details</th>
                     <th>Status</th>
                     <th>Amount</th>
-                    <th>Date/Time</th>
                   </tr>
                 </thead>
                 <tbody>
                   {activityLogs.length === 0 ? (
-                    <tr><td colSpan={6}>No activity found.</td></tr>
+                    <tr><td colSpan={7}>No activity found.</td></tr>
                   ) : (
                     activityLogs.map(log => (
                       <tr key={log._id}>
-                        <td>{log.actionType}</td>
-                        <td>{log.description}</td>
-                        <td>{log.userName || (log.userModel ? `${log.userModel}: ${log.user || ''}` : '')}</td>
-                        <td>{log.status || '-'}</td>
-                        <td>{log.amount ? `₦${log.amount}` : '-'}</td>
-                        <td>{new Date(log.timestamp).toLocaleString()}</td>
+                        <td style={{ whiteSpace: 'nowrap', fontSize: 13 }}>{new Date(log.timestamp).toLocaleString()}</td>
+                        <td><code style={{ fontSize: 12 }}>{log.actionType || log.action}</code></td>
+                        <td>{log.userName || log.actorName || log.actorEmail || '—'}</td>
+                        <td>
+                          {log.actorRoleLabel || (log.actorRole === 'sub_admin' ? 'Sub-admin' : log.userModel === 'admin' ? 'Admin' : log.userModel || '—')}
+                        </td>
+                        <td style={{ maxWidth: 360 }}>{log.description}</td>
+                        <td>{log.status || '—'}</td>
+                        <td>{log.amount != null ? `₦${Number(log.amount).toLocaleString()}` : '—'}</td>
                       </tr>
                     ))
                   )}
                 </tbody>
               </table>
+              </div>
             )}
           </div>
         </div>

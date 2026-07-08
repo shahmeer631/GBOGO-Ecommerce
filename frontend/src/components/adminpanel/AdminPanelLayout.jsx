@@ -13,6 +13,7 @@ import AdminSellers from './AdminSellers';
 import AdminSettings from './AdminSettings';
 import AdminCategories from './AdminCategories';
 import AdminPayouts from './AdminPayouts';
+import AdminSubAdmins from './AdminSubAdmins';
 
 const AdminPanelLayout = () => {
   const [activeSection, setActiveSection] = useState('dashboard');
@@ -81,6 +82,7 @@ const AdminPanelLayout = () => {
         {activeSection === 'settings' && <AdminSettings />}
         {activeSection === 'categories' && <AdminCategories />}
         {activeSection === 'payouts' && <AdminPayouts />}
+        {activeSection === 'staff' && <AdminSubAdmins />}
       </section>
     </div>
   );

@@ -17,7 +17,7 @@ const Notifications = () => {
             console.log('Fetching notifications for user:', user); // Debug log
             const response = await axios.post('/api/notifications/get', {
                 userId: user._id,
-                userType: user.role === 'seller' ? 'seller' : (user.role === 'admin' ? 'admin' : 'user')
+                userType: user.role === 'seller' ? 'seller' : (user.role === 'admin' || user.role === 'sub_admin' ? 'admin' : 'user')
             }, {
                 headers: { Authorization: `Bearer ${token}` }
             });
@@ -69,7 +69,7 @@ const Notifications = () => {
         try {
             await axios.put('/api/notifications/read-all', {
                 userId: user?._id,
-                userType: user.role === 'seller' ? 'seller' : (user.role === 'admin' ? 'admin' : 'user')
+                userType: user.role === 'seller' ? 'seller' : (user.role === 'admin' || user.role === 'sub_admin' ? 'admin' : 'user')
             }, {
                 headers: { Authorization: `Bearer ${token}` }
             });

@@ -20,14 +20,20 @@ const ProtectedRoute = ({ children, requireSeller = false, role = null }) => {
   }
 
   // Check if seller route but user is not a seller
-  if (requireSeller && user.role !== 'seller') {
-    console.log('Seller route accessed by non-seller');
-    toast.error('Please login as a seller to access this page');
-    return <Navigate to="/login?type=seller" />;
+  if (requireSeller && user.role !== 'seller' && user.role !== 'user') {
+    console.log('Seller route accessed by non-member');
+    toast.error('Please sign in to access this page');
+    return <Navigate to="/login" />;
   }
 
-  // Check for specific role requirement
-  if (role && user.role !== role) {
+  // Admin panel: main admin or sub-admin
+  if (role === 'admin') {
+    if (user.role !== 'admin' && user.role !== 'sub_admin') {
+      console.log('Incorrect role access attempt');
+      toast.error('You do not have permission to access this page');
+      return <Navigate to="/admin/login" />;
+    }
+  } else if (role && user.role !== role) {
     console.log('Incorrect role access attempt');
     toast.error('You do not have permission to access this page');
     return <Navigate to="/" />;

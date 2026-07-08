@@ -8,6 +8,7 @@ import Admin from '../models/Admin.js';
 import Seller from '../models/Seller.js';
 import Settings from '../models/settingsModel.js';
 import { getDrivingDistanceKm } from '../config/mapbox.js';
+import { geocodeAddressQuery } from '../config/geocoding.js';
 import ActivityLog from '../models/ActivityLog.js';
 import mongoose from 'mongoose';
 import { calculatePaymentDistribution } from '../controllers/paymentDistributionController.js';
@@ -749,16 +750,55 @@ const updateStatus = async (req,res) => {
     }
 }
 
+/** Turn a written address into lat/lng (Mapbox if MAPBOX_TOKEN set, else Nominatim). */
+const geocodeDeliveryAddress = async (req, res) => {
+  try {
+    let { query } = req.body;
+    if (!query || !String(query).trim()) {
+      const parts = [
+        req.body.deliveryAddress,
+        req.body.street,
+        req.body.city,
+        req.body.state,
+        req.body.zipcode,
+        req.body.country
+      ].filter(Boolean);
+      query = parts.join(', ');
+    }
+    if (!query || !String(query).trim()) {
+      return res.status(400).json({
+        success: false,
+        message: 'Enter a delivery address (and location fields above) so we can look up coordinates.'
+      });
+    }
+    const result = await geocodeAddressQuery(query);
+    res.json({ success: true, lat: result.lat, lng: result.lng, label: result.label });
+  } catch (err) {
+    const code = err.statusCode || 500;
+    res.status(code).json({ success: false, message: err.message });
+  }
+};
+
 const calculateDeliveryFee = async (req, res) => {
   try {
     const { sellerId, deliveryLat, deliveryLng } = req.body;
+    const dLat = Number(deliveryLat);
+    const dLng = Number(deliveryLng);
+    if (Number.isNaN(dLat) || Number.isNaN(dLng)) {
+      return res.status(400).json({ error: 'Invalid delivery coordinates' });
+    }
     const seller = await Seller.findById(sellerId);
     if (!seller) return res.status(404).json({ error: 'Seller not found' });
+    const pLat = Number(seller.pickupLat);
+    const pLng = Number(seller.pickupLng);
+    if (Number.isNaN(pLat) || Number.isNaN(pLng)) {
+      return res.status(400).json({ error: 'Seller pickup location is not configured' });
+    }
     const settings = await Settings.findOne();
     if (!settings) return res.status(500).json({ error: 'Delivery settings not found' });
     const distance = await getDrivingDistanceKm(
-      [seller.pickupLng, seller.pickupLat],
-      [deliveryLng, deliveryLat]
+      [pLng, pLat],
+      [dLng, dLat]
     );
     let fee = settings.baseDeliveryFee + (distance * settings.deliveryRatePerKm);
     if (settings.maxDeliveryFee && fee > settings.maxDeliveryFee) fee = settings.maxDeliveryFee;
@@ -942,4 +982,4 @@ const confirmReceipt = async (req, res) => {
     }
 };
 
-export {verifyRazorpay, verifyStripe ,placeOrder, placeOrderStripe, placeOrderRazorpay, allOrders, userOrders, updateStatus, calculateDeliveryFee, getSellerOrders, updatePaymentStatusBySeller, confirmReceipt}
+export {verifyRazorpay, verifyStripe ,placeOrder, placeOrderStripe, placeOrderRazorpay, allOrders, userOrders, updateStatus, calculateDeliveryFee, geocodeDeliveryAddress, getSellerOrders, updatePaymentStatusBySeller, confirmReceipt}

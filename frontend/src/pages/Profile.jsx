@@ -1,10 +1,11 @@
 import React, { useState, useEffect } from 'react'
 import { useShopContext } from '../context/ShopContext'
-import { Navigate } from 'react-router-dom'
+import { Navigate, Link } from 'react-router-dom'
 import axios from '../config/axios'
 import { toast } from 'react-toastify'
 import PaymentMethodsSection from '../components/profile/PaymentMethodsSection'
 import SellerProfile from '../components/profile/SellerProfile'
+import MyListings from '../components/profile/MyListings'
 
 const Profile = () => {
   const { user, setUser } = useShopContext()
@@ -22,6 +23,8 @@ const Profile = () => {
   const [activity, setActivity] = useState([]);
   const [activityLoading, setActivityLoading] = useState(true);
   const [activityError, setActivityError] = useState('');
+  /** Unified profile: shopping (buy) vs selling (listings) for member accounts */
+  const [profileTab, setProfileTab] = useState('shopping');
   
   // Address management states
   const [addresses, setAddresses] = useState([]);
@@ -61,10 +64,12 @@ const Profile = () => {
 
   if (!user) return <Navigate to="/login" />
 
-  // If seller, show only SellerProfile
+  // Legacy seller-only accounts (separate Seller collection) — full vendor UI
   if (user.role === 'seller') {
     return <SellerProfile seller={user} onUpdate={setUser} />
   }
+
+  const isUnifiedMember = user.role === 'user' || !user.role;
 
   const handleChange = e => setForm({ ...form, [e.target.name]: e.target.value })
   const handleEdit = () => setEditMode(true)
@@ -271,6 +276,60 @@ const Profile = () => {
 
   return (
     <div className="max-w-3xl mx-auto py-8">
+      {isUnifiedMember && (
+        <div className="flex gap-2 mb-6 border-b border-gray-200">
+          <button
+            type="button"
+            onClick={() => setProfileTab('shopping')}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              profileTab === 'shopping' ? 'border-black text-black' : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Shopping & account
+          </button>
+          <button
+            type="button"
+            onClick={() => setProfileTab('selling')}
+            className={`px-4 py-2 text-sm font-medium border-b-2 -mb-px transition-colors ${
+              profileTab === 'selling' ? 'border-black text-black' : 'border-transparent text-gray-500 hover:text-gray-800'
+            }`}
+          >
+            Selling & listings
+          </button>
+        </div>
+      )}
+
+      {isUnifiedMember && profileTab === 'selling' && (
+        <div className="mb-10 space-y-6">
+          <div className="bg-white rounded-lg shadow-md p-6">
+            <h2 className="text-xl font-semibold mb-2">Sell on the marketplace</h2>
+            <p className="text-gray-600 text-sm mb-4">
+              Use the same account to buy and to list products. Manage your listings here or open the seller tools.
+            </p>
+            <div className="flex flex-wrap gap-3">
+              <Link
+                to="/add-product"
+                className="inline-flex items-center justify-center px-4 py-2 bg-black text-white rounded hover:bg-gray-800 text-sm"
+              >
+                Add a product
+              </Link>
+              <Link
+                to="/seller/dashboard"
+                className="inline-flex items-center justify-center px-4 py-2 border border-gray-300 rounded hover:bg-gray-50 text-sm"
+              >
+                Seller dashboard
+              </Link>
+            </div>
+          </div>
+          <div className="bg-white rounded-lg shadow-md p-6">
+            <h3 className="text-lg font-semibold mb-4">Your listings</h3>
+            <MyListings />
+          </div>
+        </div>
+      )}
+
+      {isUnifiedMember && profileTab === 'selling' ? null : (
+        <>
       <div className="bg-white rounded-lg shadow-md p-6 mb-8 flex items-center gap-6">
         {(() => { const imgUrl = user.profileImage && user.profileImage !== '' ? user.profileImage : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user.fullName || user.name || user.email); console.log('Profile.jsx avatar img src:', imgUrl); return null; })()}
         <img src={user.profileImage && user.profileImage !== '' ? user.profileImage : 'https://ui-avatars.com/api/?name=' + encodeURIComponent(user.fullName || user.name || user.email)} alt="Profile" className="w-24 h-24 rounded-full object-cover border" />
@@ -533,6 +592,8 @@ const Profile = () => {
             </form>
           </div>
         </div>
+      )}
+        </>
       )}
     </div>
   )

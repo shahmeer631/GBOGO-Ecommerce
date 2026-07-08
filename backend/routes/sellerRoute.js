@@ -2,7 +2,7 @@ import express from 'express';
 import { register } from '../controllers/sellerController.js';
 import multer from 'multer';
 import { adminListSellers, adminAddSeller, adminEditSeller, adminDeleteSeller, getSellerProfile, updateSellerProfile, uploadSellerProfileImage, getSellerAnalyticsOverview, getSellerProductPerformance, exportSellerAnalyticsCSV, getSellerHistory } from '../controllers/sellerController.js';
-import { isAuthenticated } from '../middleware/auth.js';
+import { isAuthenticated, isStaffAdmin, isSuperAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -29,11 +29,11 @@ const uploadFields = upload.fields([
 // Register route with file upload
 router.post('/register', uploadFields, register);
 
-router.get('/admin/all', isAuthenticated, adminListSellers);
-router.post('/admin/add', isAuthenticated, adminAddSeller);
-router.put('/admin/:id', isAuthenticated, adminEditSeller);
-router.delete('/admin/:id', isAuthenticated, adminDeleteSeller);
-router.get('/admin/history/:sellerId', isAuthenticated, getSellerHistory);
+router.get('/admin/all', isAuthenticated, isStaffAdmin, adminListSellers);
+router.post('/admin/add', isAuthenticated, isSuperAdmin, adminAddSeller);
+router.put('/admin/:id', isAuthenticated, isStaffAdmin, adminEditSeller);
+router.delete('/admin/:id', isAuthenticated, isSuperAdmin, adminDeleteSeller);
+router.get('/admin/history/:sellerId', isAuthenticated, isStaffAdmin, getSellerHistory);
 
 router.get('/profile', isAuthenticated, getSellerProfile);
 router.put('/profile', isAuthenticated, updateSellerProfile);

@@ -42,11 +42,13 @@ const AddProduct = () => {
         vehicle: ['Car', 'Bike', 'Truck', 'Bus', 'Other']
     };
 
+    const canListProducts = user && (user.role === 'seller' || user.role === 'user');
+
     // Check authentication on component mount
     useEffect(() => {
-        if (!token || !user || user.role !== 'seller') {
-            toast.error('Please login as a seller to add products');
-            navigate('/login?type=seller');
+        if (!token || !user || !canListProducts) {
+            toast.error('Please sign in to list products');
+            navigate('/login');
         }
         // Fetch categories from backend and merge with hardcoded
         const fetchCategories = async () => {
@@ -71,7 +73,7 @@ const AddProduct = () => {
             }
         };
         fetchCategories();
-    }, [token, user, navigate]);
+    }, [token, user, navigate, canListProducts]);
 
     const handleChange = (e) => {
         const { name, value, files } = e.target;
@@ -101,9 +103,9 @@ const AddProduct = () => {
         e.preventDefault();
         
         try {
-            if (!token || !user || user.role !== 'seller') {
-                toast.error('Please login as a seller to add products');
-                navigate('/login?type=seller');
+            if (!token || !user || !(user.role === 'seller' || user.role === 'user')) {
+                toast.error('Please sign in to list products');
+                navigate('/login');
                 return;
             }
 

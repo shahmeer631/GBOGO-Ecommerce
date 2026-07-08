@@ -375,11 +375,12 @@ const login = async (req, res) => {
         });
       }
 
-      // Generate JWT token
+      const jwtRole = admin.role === 'sub_admin' ? 'sub_admin' : 'admin';
+
       const token = jwt.sign(
         { 
           id: admin._id,
-          role: 'admin'
+          role: jwtRole
         },
         process.env.JWT_SECRET,
         { expiresIn: '30d' }
@@ -393,7 +394,7 @@ const login = async (req, res) => {
           id: admin._id,
           fullName: admin.fullName,
           email: admin.email,
-          role: 'admin',
+          role: jwtRole,
           profileImage: admin.profileImage
         }
       });
@@ -432,31 +433,30 @@ const registerAdmin = async (req, res) => {
         const adminCount = await Admin.countDocuments();
         const isFirstAdmin = adminCount === 0;
 
-        // If not first admin, check if request is from an existing admin
         if (!isFirstAdmin && (!req.user || req.user.role !== 'admin')) {
             return res.status(403).json({
                 success: false,
-                message: 'Only existing admins can create new admin accounts'
+                message: 'Only the main administrator can add staff accounts'
             });
         }
 
-        // Hash password
         const salt = await bcrypt.genSalt(10);
         const hashedPassword = await bcrypt.hash(password, salt);
 
-        // Create new admin
+        const newRole = isFirstAdmin ? 'admin' : 'sub_admin';
+
         const admin = new Admin({
             fullName,
             email,
             password: hashedPassword,
-            role: 'admin'
+            role: newRole
         });
 
         await admin.save();
 
         res.status(201).json({
             success: true,
-            message: isFirstAdmin ? 'First admin registered successfully' : 'Admin registered successfully'
+            message: isFirstAdmin ? 'First admin registered successfully' : 'Sub-admin created successfully'
         });
     } catch (error) {
         console.error('Admin Registration Error:', error);
@@ -465,6 +465,38 @@ const registerAdmin = async (req, res) => {
             message: 'Registration failed',
             error: process.env.NODE_ENV === 'development' ? error.message : undefined
         });
+    }
+};
+
+const listSubAdmins = async (req, res) => {
+    try {
+        const subAdmins = await Admin.find({ role: 'sub_admin' })
+            .select('-password')
+            .sort({ createdAt: -1 })
+            .lean();
+        res.json({ success: true, subAdmins });
+    } catch (error) {
+        console.error('listSubAdmins:', error);
+        res.status(500).json({ success: false, message: 'Failed to list sub-admins' });
+    }
+};
+
+const deleteSubAdmin = async (req, res) => {
+    try {
+        const { id } = req.params;
+        const actorId = req.user.id;
+        if (id === actorId.toString()) {
+            return res.status(400).json({ success: false, message: 'You cannot remove your own account' });
+        }
+        const target = await Admin.findById(id);
+        if (!target || target.role !== 'sub_admin') {
+            return res.status(404).json({ success: false, message: 'Sub-admin not found' });
+        }
+        await Admin.findByIdAndDelete(id);
+        res.json({ success: true, message: 'Sub-admin removed' });
+    } catch (error) {
+        console.error('deleteSubAdmin:', error);
+        res.status(500).json({ success: false, message: 'Failed to remove sub-admin' });
     }
 };
 
@@ -491,11 +523,12 @@ const adminLogin = async (req, res) => {
             });
         }
 
-        // Generate JWT token
+        const jwtRole = admin.role === 'sub_admin' ? 'sub_admin' : 'admin';
+
         const token = jwt.sign(
             { 
                 id: admin._id,
-                role: 'admin'
+                role: jwtRole
             },
             process.env.JWT_SECRET,
             { expiresIn: '30d' }
@@ -509,7 +542,7 @@ const adminLogin = async (req, res) => {
                 id: admin._id,
                 fullName: admin.fullName,
                 email: admin.email,
-                role: 'admin',
+                role: jwtRole,
                 profileImage: admin.profileImage
             }
         });
@@ -654,6 +687,8 @@ export {
     login,
     registerAdmin,
     adminLogin,
+    listSubAdmins,
+    deleteSubAdmin,
     requestPasswordReset,
     resetPassword
 };

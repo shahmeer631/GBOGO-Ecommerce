@@ -20,8 +20,7 @@ const adminAuth = async (req,res,next) => {
         const decoded = jwt.verify(token,process.env.JWT_SECRET);
         console.log('adminAuth: decoded payload:', decoded);
 
-        // Check for admin role in the token payload
-        if (!decoded || decoded.role !== 'admin') {
+        if (!decoded || (decoded.role !== 'admin' && decoded.role !== 'sub_admin')) {
             return res.status(403).json({ success: false, message: "Not Authorized Login Again" })
         }
 

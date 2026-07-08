@@ -1,19 +1,16 @@
 # Dependencies
 node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-pnpm-debug.log*
-lerna-debug.log*
 
-# Environment variables (CRITICAL - Never commit these!)
+# Environment variables (never commit secrets)
 .env
-.env.local
-.env.development.local
-.env.test.local
-.env.production.local
+.env.*
+!.env.example
 backend/.env
+backend/.env.*
+!backend/.env.example
 frontend/.env
+frontend/.env.*
+!frontend/.env.example
 
 # Build outputs
 dist/
@@ -24,6 +21,11 @@ dist-ssr/
 # Logs
 logs/
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+lerna-debug.log*
 
 # Runtime data
 pids/
@@ -31,81 +33,24 @@ pids/
 *.seed
 *.pid.lock
 
-# Coverage directory used by tools like istanbul
+# Test coverage
 coverage/
+.nyc_output
 *.lcov
 
-# nyc test coverage
-.nyc_output
-
-# Dependency directories
-node_modules/
-jspm_packages/
-
-# Optional npm cache directory
-.npm
-
-# Optional eslint cache
+# Caches
+.cache/
+.parcel-cache/
 .eslintcache
-
-# Optional REPL history
-.node_repl_history
-
-# Output of 'npm pack'
+.npm
 *.tgz
 
-# Yarn Integrity file
-.yarn-integrity
-
-# dotenv environment variables file
-.env
-.env.test
-
-# parcel-bundler cache (https://parceljs.org/)
-.cache
-.parcel-cache
-
-# next.js build output
-.next
-
-# nuxt.js build output
-.nuxt
-
-# vuepress build output
-.vuepress/dist
-
-# Serverless directories
+# Framework build outputs
+.next/
+.nuxt/
 .serverless/
 
-# FuseBox cache
-.fusebox/
-
-# DynamoDB Local files
-.dynamodb/
-
-# TernJS port file
-.tern-port
-
-# Stores VSCode versions used for testing VSCode extensions
-.vscode-test
-
-# IDE files
-.vscode/
-.idea/
-*.swp
-*.swo
-*~
-
-# OS generated files
-.DS_Store
-.DS_Store?
-._*
-.Spotlight-V100
-.Trashes
-ehthumbs.db
-Thumbs.db
-
-# Uploads and temporary files
+# User uploads and temp files
 uploads/
 temp/
 tmp/
@@ -114,20 +59,22 @@ tmp/
 *.sqlite
 *.db
 
-# Package lock files (optional - some prefer to commit these)
-# package-lock.json
-# yarn.lock
+# IDE / editor
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
 
-# Email credentials and sensitive data
-email with passwords.txt
-*passwords*
-*credentials*
+# OS files
+.DS_Store
+Thumbs.db
+ehthumbs.db
 
-# Payment gateway keys (if any)
-*payment*
-*stripe*
-*razorpay*
+# Cursor / local tooling
+.cursor/
+mcps/
 
-# JWT secrets and API keys
-*secret*
-*key*
+# Accidental local artifacts
+Capture.JPG
+*-files*

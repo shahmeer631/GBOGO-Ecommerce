@@ -5,6 +5,7 @@ import User from '../models/User.js';
 import Admin from '../models/Admin.js';
 import { createNotification } from './notificationController.js';
 import ActivityLog from '../models/ActivityLog.js';
+import { getAdminActorMetaFromJwt } from '../utils/activityAudit.js';
 import userModel from '../models/userModel.js';
 
 // function for add product
@@ -159,13 +160,17 @@ const listProducts = async (req, res) => {
 // function for removing product
 const removeProduct = async (req, res) => {
     try {
-        await Product.findByIdAndDelete(req.body.id)
-        res.json({success:true, message:"Product Removed"})
+        const id = req.params.productId || req.body.id;
+        if (!id) {
+            return res.status(400).json({ success: false, message: 'Product id required' });
+        }
+        await Product.findByIdAndDelete(id);
+        res.json({ success: true, message: 'Product Removed' });
     } catch (error) {
-        console.log(error)
-        res.json({ success: false, message: error.message })
+        console.log(error);
+        res.json({ success: false, message: error.message });
     }
-}
+};
 
 // function for single product info
 const singleProduct = async (req, res) => {
@@ -403,7 +408,7 @@ const updateProductStatus = async (req, res) => {
       });
     }
 
-    const product = await Product.findById(productId).populate('seller');
+    const product = await Product.findById(productId);
     
     if (!product) {
       return res.status(404).json({
@@ -412,8 +417,10 @@ const updateProductStatus = async (req, res) => {
       });
     }
 
+    const sellerId = product.seller;
+
     product.approvalStatus = status;
-    product.approvedBy = req.user.id; // From auth middleware
+    product.approvedBy = req.user.id;
     product.approvalDate = new Date();
     
     if (status === 'rejected' && rejectionReason) {
@@ -428,34 +435,32 @@ const updateProductStatus = async (req, res) => {
       : `Your product ${product.name} has been rejected. Reason: ${rejectionReason || 'No reason provided'}`;
 
     await createNotification(
-      product.seller._id,
+      sellerId,
       'seller',
       'product_approval',
       notificationMessage,
       productId
     );
 
-    // Log to ActivityLog
-    console.log('About to log to ActivityLog:', {
-      actionType: 'product_approval',
-      description: `Product "${product.name}" ${status} by admin ${req.user.fullName || req.user.id}. Seller: ${product.seller.fullName || product.seller._id}`,
-      user: req.user.id,
-      userModel: 'admin',
-      relatedId: product._id,
-      relatedModel: 'product',
-      status: status
-    });
+    const { meta: actorMeta } = await getAdminActorMetaFromJwt(req);
+    const roleLabel = actorMeta.actorRole === 'sub_admin' ? 'Sub-admin' : 'Administrator';
+    const who = actorMeta.actorName || actorMeta.actorEmail || String(req.user.id);
     await ActivityLog.create({
-      action: 'product_approval', // required field
+      action: 'product_approval',
       actionType: 'product_approval',
-      description: `Product "${product.name}" ${status} by admin ${req.user.fullName || req.user.id}. Seller: ${product.seller.fullName || product.seller._id}`,
+      description: `Product "${product.name}" ${status} by ${roleLabel} (${who}). Seller: ${sellerId}`,
       user: req.user.id,
       userModel: 'admin',
       relatedId: product._id,
       relatedModel: 'product',
-      status: status
+      status,
+      meta: {
+        ...actorMeta,
+        productName: product.name,
+        decision: status,
+        sellerId: sellerId?.toString?.() || String(sellerId)
+      }
     });
-    console.log('ActivityLog entry created successfully');
 
     res.status(200).json({
       success: true,
@@ -743,11 +748,11 @@ const getAllProducts = async (req, res) => {
   try {
     const { level } = req.query;
 
+    const publicFilter = { approvalStatus: 'approved' };
     let products;
 
     if (level) {
-      // If filtering by seller level
-      const rawProducts = await Product.find()
+      const rawProducts = await Product.find(publicFilter)
         .populate({
           path: "seller",
           match: { level },
@@ -755,11 +760,9 @@ const getAllProducts = async (req, res) => {
         })
         .sort({ createdAt: -1 });
 
-      // Remove products where seller doesn't match level
       products = rawProducts.filter(product => product.seller !== null);
     } else {
-      // No filtering - return all products with seller info
-      products = await Product.find()
+      products = await Product.find(publicFilter)
         .populate("seller", "fullName email level")
         .sort({ createdAt: -1 });
     }

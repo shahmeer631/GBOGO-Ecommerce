@@ -1,7 +1,7 @@
 import express from 'express'
 import { listProducts, addProduct, removeProduct, singleProduct, updateProduct, getProducts, getPendingProducts, updateProductStatus, getSellerProducts, updateSellerProduct, deleteSellerProduct, getAdminProducts, getApprovedProducts, addReview, getReviews, updateReview, deleteReview, getAllProducts } from '../controllers/productController.js'
 import multer from 'multer'
-import { isAuthenticated, isAdmin, isSeller } from '../middleware/auth.js'
+import { isAuthenticated, isStaffAdmin, isSeller } from '../middleware/auth.js'
 
 const router = express.Router()
 
@@ -38,10 +38,10 @@ router.put('/seller/update/:productId', isAuthenticated, isSeller, upload.array(
 router.delete('/seller/delete/:productId', isAuthenticated, isSeller, deleteSellerProduct)
 router.post('/seller/add', isAuthenticated, isSeller, upload.array('images', 4), addProduct)
 
-// Admin routes
-router.get('/admin/pending', isAuthenticated, isAdmin, getPendingProducts)
-router.get('/admin/:status', isAuthenticated, isAdmin, getAdminProducts)
-router.put('/admin/product/:productId/status', isAuthenticated, isAdmin, updateProductStatus)
-router.delete('/admin/product/:productId', isAuthenticated, isAdmin, removeProduct)
+// Admin routes (main admin + sub-admin)
+router.get('/admin/pending', isAuthenticated, isStaffAdmin, getPendingProducts)
+router.get('/admin/:status', isAuthenticated, isStaffAdmin, getAdminProducts)
+router.put('/admin/product/:productId/status', isAuthenticated, isStaffAdmin, updateProductStatus)
+router.delete('/admin/product/:productId', isAuthenticated, isStaffAdmin, removeProduct)
 
 export default router

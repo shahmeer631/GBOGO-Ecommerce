@@ -3,7 +3,7 @@ import { useShopContext } from '../../context/ShopContext';
 import { useNavigate } from 'react-router-dom';
 
 const AdminSidebar = ({ activeSection, setActiveSection, sidebarOpen, isMobile }) => {
-  const { setUser, setToken, user, handleLogout } = useShopContext();
+  const { setUser, setToken, user, handleLogout, isSuperAdmin } = useShopContext();
   const navigate = useNavigate();
 
   const sidebarClass = isMobile 
@@ -62,12 +62,22 @@ const AdminSidebar = ({ activeSection, setActiveSection, sidebarOpen, isMobile }
               <span className="text">Sellers</span>
             </a>
           </li>
-          <li className={activeSection === 'payouts' ? 'active' : ''}>
-            <a href="#" onClick={() => setActiveSection('payouts')}>
-              <i className='bx bxs-credit-card'></i>
-              <span className="text">Payouts</span>
-            </a>
-          </li>
+          {isSuperAdmin && (
+            <li className={activeSection === 'payouts' ? 'active' : ''}>
+              <a href="#" onClick={() => setActiveSection('payouts')}>
+                <i className='bx bxs-credit-card'></i>
+                <span className="text">Payouts</span>
+              </a>
+            </li>
+          )}
+          {isSuperAdmin && (
+            <li className={activeSection === 'staff' ? 'active' : ''}>
+              <a href="#" onClick={() => setActiveSection('staff')}>
+                <i className='bx bxs-shield'></i>
+                <span className="text">Sub-admins</span>
+              </a>
+            </li>
+          )}
         </ul>
         <ul className="side-menu">
           <li className={activeSection === 'settings' ? 'active' : ''}>

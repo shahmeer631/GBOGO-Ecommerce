@@ -1,6 +1,7 @@
 import React, { useEffect, useState, useRef } from 'react';
 import axios from '../../config/axios';
 import { toast } from 'react-toastify';
+import { useShopContext } from '../../context/ShopContext';
 
 const modalBackdropStyle = {
   position: 'fixed', top: 0, left: 0, width: '100vw', height: '100vh', background: '#0008', zIndex: 9999,
@@ -23,6 +24,7 @@ const LEVEL_LABELS = {
 };
 
 const AdminSellers = () => {
+  const { isSuperAdmin } = useShopContext();
   const [sellers, setSellers] = useState([]);
   const [loading, setLoading] = useState(true);
   const [editingSeller, setEditingSeller] = useState(null);
@@ -147,6 +149,9 @@ const AdminSellers = () => {
     <div className="admin-sellers-root" style={{ padding: 32, minHeight: '80vh' }}>
       <div style={{ maxWidth: 900, margin: '0 auto' }}>
         <div style={{ fontWeight: 700, fontSize: 28, marginBottom: 16 }}>Team <span style={{ fontWeight: 400, fontSize: 18, color: '#888' }}>(Sellers)</span></div>
+        {!isSuperAdmin && (
+          <p style={{ color: '#666', marginBottom: 12 }}>Removing vendors is limited to the main administrator. You can edit seller records and review history.</p>
+        )}
         <div className="admin-sellers-table-container" style={{ borderRadius: 16, boxShadow: '0 2px 16px #0001', padding: 0, overflow: 'hidden' }}>
           {loading ? <div style={{ padding: 32 }}>Loading...</div> : (
             <table className="admin-sellers-table" style={{ width: '100%', borderCollapse: 'collapse', fontSize: 16 }}>
@@ -201,6 +206,7 @@ const AdminSellers = () => {
                       >
                         Edit
                       </button>
+                      {isSuperAdmin && (
                       <button
                         className="admin-seller-delete-btn"
                         style={{
@@ -221,6 +227,7 @@ const AdminSellers = () => {
                       >
                         Delete
                       </button>
+                      )}
                       <button
                         className="admin-seller-history-btn"
                         style={{

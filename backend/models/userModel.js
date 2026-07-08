@@ -14,6 +14,8 @@ const addressSchema = new mongoose.Schema({
 
 const userSchema = new mongoose.Schema({
     name: { type: String, required: true },
+    /** Unified account: all registered buyers use role `user` and may list products (same id as seller on products). */
+    role: { type: String, enum: ['user', 'seller'], default: 'user' },
     email: { type: String, required: true, unique: true },
     phone: { type: String }, // Add phone field
     password: { type: String, required: true },

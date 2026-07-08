@@ -3,6 +3,8 @@ import {
     login, 
     registerAdmin, 
     adminLogin, 
+    listSubAdmins,
+    deleteSubAdmin,
     verifyEmailOTP, 
     verifyPhoneOTP, 
     sendEmailOTP, 
@@ -10,7 +12,7 @@ import {
     requestPasswordReset,
     resetPassword
 } from '../controllers/authController.js';
-import { isAuthenticated, isAdmin } from '../middleware/auth.js';
+import { isAuthenticated, isSuperAdmin } from '../middleware/auth.js';
 
 const router = express.Router();
 
@@ -29,7 +31,9 @@ router.post('/verify-phone-otp', verifyPhoneOTP);
 
 // Admin routes
 router.post('/admin/first-register', registerAdmin);
-router.post('/admin/register', isAuthenticated, isAdmin, registerAdmin);
+router.post('/admin/register', isAuthenticated, isSuperAdmin, registerAdmin);
+router.get('/admin/sub-admins', isAuthenticated, isSuperAdmin, listSubAdmins);
+router.delete('/admin/sub-admins/:id', isAuthenticated, isSuperAdmin, deleteSubAdmin);
 router.post('/admin/login', adminLogin);
 
 export default router; 

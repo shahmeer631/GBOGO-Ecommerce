@@ -58,12 +58,12 @@ const Navbar = () => {
             PROFILE
           </Link>
         )}
-        {shopUser && shopUser.role === 'seller' && (
+        {shopUser && (shopUser.role === 'seller' || shopUser.role === 'user') && (
           <NavLink to="/seller/dashboard" className="flex flex-col items-center gap-1">
             SELLER DASHBOARD
           </NavLink>
         )}
-        {shopUser && shopUser.role === 'admin' && (
+        {shopUser && (shopUser.role === 'admin' || shopUser.role === 'sub_admin') && (
           <NavLink to="/admin/dashboard" className="flex flex-col items-center gap-1">
             ADMIN DASHBOARD
           </NavLink>

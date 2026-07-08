@@ -522,7 +522,7 @@ const Home = () => {
       </div>
 
       {/* Seller Dashboard Section (for sellers only) */}
-      {isAuthenticated && user?.role === 'seller' && (
+      {isAuthenticated && (user?.role === 'seller' || user?.role === 'user') && (
         <div className="bg-gray-50 py-12">
           <div className="container mx-auto px-4">
             <div className="bg-white rounded-xl shadow-sm border border-gray-200 p-8">
